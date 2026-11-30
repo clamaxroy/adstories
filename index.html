@@ -29,6 +29,7 @@ textarea,input{width:100%;font:16px/1.45 Archivo,system-ui,sans-serif;padding:11
 textarea:focus,input:focus{outline:2px solid var(--acc);outline-offset:1px;background:#fff}
 #raw{min-height:190px;resize:vertical}
 #f_requisiti{min-height:110px}
+#f_date,#f_orari{min-height:52px;resize:vertical}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 button{font:700 15px Archivo,system-ui,sans-serif;min-height:46px;padding:0 18px;border-radius:10px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
@@ -67,9 +68,13 @@ button:disabled{opacity:.4;cursor:default}
       <input id="f_ruolo" placeholder="Hostess per fiera">
       <div class="row">
         <div><label for="f_luogo">Dove</label><input id="f_luogo" placeholder="Bari – Fiera del Levante"></div>
-        <div><label for="f_date">Quando</label><input id="f_date" placeholder="12 e 13 dicembre"></div>
-        <div style="grid-column:1/-1"><label for="f_orari">Orari</label><input id="f_orari" placeholder="9:00 – 18:00"></div>
+        <div><label for="f_date">Quando (una data per riga)</label><textarea id="f_date" rows="2" placeholder="12 dicembre&#10;13 dicembre"></textarea></div>
+        <div style="grid-column:1/-1"><label for="f_orari">Orari (se cambiano per giorno, uno per riga)</label><textarea id="f_orari" rows="2" placeholder="12 dicembre: 9:00–18:00&#10;13 dicembre: 10:00–20:00"></textarea></div>
       </div>
+      <label for="f_mansioni">Mansioni (una per riga)</label>
+      <textarea id="f_mansioni" rows="3" placeholder="Accoglienza ospiti&#10;Accrediti"></textarea>
+      <label for="f_abbigliamento">Abbigliamento (uno per riga)</label>
+      <textarea id="f_abbigliamento" rows="2" placeholder="Total black: camicia e pantalone neri, décolleté nere"></textarea>
       <label for="f_requisiti">Requisiti (uno per riga)</label>
       <textarea id="f_requisiti" placeholder="Bella presenza&#10;Inglese fluente"></textarea>
     </div>
@@ -106,35 +111,71 @@ const BRAND = {
 /* ============================================================================== */
 {
 const $ = id => document.getElementById(id);
-const F = ['ruolo','luogo','date','orari','requisiti'];
+const F = ['ruolo','luogo','date','orari','mansioni','abbigliamento','requisiti'];
 const cv = $('cv'), ctx = cv.getContext('2d');
 const W = 1080, H = 1920, PAD = 96;
 let logoImg = null;
 
 /* ---------- PARSER ---------- */
-const MESI = 'gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre';
+const MESI = 'gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|genn?\\.?|febb?r?\\.?|mar\\.?|apr\\.?|magg?\\.?|giu\\.?|lug\\.?|ago\\.?|sett?\\.?|ott\\.?|nov\\.?|dic\\.?';
+const GG = 'lunedì|lunedi|martedì|martedi|mercoledì|mercoledi|giovedì|giovedi|venerdì|venerdi|sabato|domenica|lun\\.?|mar\\.?|mer\\.?|gio\\.?|ven\\.?|sab\\.?|dom\\.?';
 const KEYS = {
-  ruolo: /^(ruolo|posizione|figura|mansione|cerchiamo|cercasi|ricerchiamo|selezioniamo)\b/i,
-  luogo: /^(luogo|location|dove|sede|città|citta|zona|indirizzo)\b/i,
-  date: /^(data|date|quando|periodo|giorni?)\b/i,
-  orari: /^(orari|orario|turni?)\b/i,
-  compenso: /^(compenso|retribuzione|paga|cachet|gettone|rimborso)\b/i,
-  requisiti: /^(requisiti|si richiede|richiesti|richiesta|profilo richiesto|cerchiamo persone)\b/i,
-  contatto: /^(contatti|contatto|candidature|candidarsi|per candidarsi|invia|inviare|info)\b/i
+  ruolo: /^(ruolo|posizione|figura|figura ricercata|profilo|cerchiamo|cercasi|ricerchiamo|selezioniamo)$/i,
+  luogo: /^(luogo|location|dove|sede|città|citta|zona|indirizzo|evento|fiera)$/i,
+  date: /^(data|date|quando|periodo|giorni?|giornate)$/i,
+  orari: /^(orari|orario|turni?|orari di lavoro|fascia oraria)$/i,
+  dateorari: /^(date e orari|data e orario|date e orario|quando e orari|calendario|programma)$/i,
+  requisiti: /^(requisiti|requisiti richiesti|si richiede|richiesti|richiesta|richiesto|profilo richiesto|cosa cerchiamo|lingue|lingua)$/i,
+  abbigliamento: /^(abbigliamento|dress ?code|outfit|divisa|look|abbigliamento richiesto)$/i,
+  mansioni: /^(mansioni?|attività|compiti|cosa farai|di cosa ti occuperai|ruolo e mansioni|descrizione|attività previste)$/i,
+  ignora: /^(compenso|retribuzione|paga|cachet|gettone|rimborso|pagamento|contatti|contatto|candidature|candidarsi|per candidarsi|invia|inviare|info|note|nota)$/i
 };
-const clean = s => s.replace(/\p{Extended_Pictographic}|️|‍/gu,'').replace(/^[\s\-–•*·>»✓✔]+/,'').replace(/\s+/g,' ').trim();
+const clean = s => s.replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu,'').replace(/^[\s\-–•*·>»✓✔▪︎◦]+/,'').replace(/\s+/g,' ').trim();
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 const stripEnd = s => s.replace(/[\s.,;:!]+$/,'');
+const uniq = a => { const seen = new Set(); return a.filter(x => { const k = x.toLowerCase(); if (!x || seen.has(k)) return false; seen.add(k); return true; }); };
+
+// Date: "12 dicembre", "12 e 13 dicembre", "dal 5 all'8 novembre", "12/12", "sabato 6 dicembre", "sabato 13"
+const RE_DATE = new RegExp(
+  '(?:\\b(?:' + GG + ')\\s+)?(?:(?:dal|il|da|giorno|giorni|nei giorni)\\s+)?' +
+  '(?<![\\d:.,\\/])\\d{1,2}(?:\\s*(?:,|e|al|all\'|ed|-|–|\\/)\\s*(?:(?:' + GG + ')\\s+)?\\d{1,2}(?![:.]\\d))*' +
+  '(?:\\s+(?:' + MESI + ')(?:\\s+\\d{4})?|\\/\\d{1,2}(?:\\/\\d{2,4})?)' +
+  '(?:\\s*(?:al|all\'|-|–|fino al)\\s*\\d{1,2}(?:\\s+(?:' + MESI + ')(?:\\s+\\d{4})?|\\/\\d{1,2}(?:\\/\\d{2,4})?))?' +
+  '|\\b(?:' + GG + ')\\s+(?<![\\d:.])\\d{1,2}(?![:.\\d])' +
+  '|(?:\\b(?:' + GG + '|weekend|fine settimana|giorni feriali|festivi|tutti i giorni)\\b)(?=\\s*(?:e\\s+(?:' + GG + ')\\s*)?[:(,\\-–]?\\s*(?:dalle|ore|h\\s?\\d|\\d{1,2}[:.]\\d{2}|\\d{1,2}\\s*[-–]\\s*\\d{1,2}))',
+  'gi');
+const HH = '(?:2[0-4]|[01]?\\d)(?:[:.]\\d{2})?(?![\\d])';
+const RE_TIME = new RegExp(
+  '(?:dalle|dall\'|da)\\s+(?:ore\\s+)?' + HH + '\\s*(?:alle|all\'|a|-|–)\\s*(?:ore\\s+)?' + H +
+  '|\\b' + HH + '\\s*(?:-|–|\\/|alle)\\s*' + HH + '\\b' +
+  '|(?:(?:inizio|ritrovo|arrivo|convocazione|briefing)(?:\\s+(?:alle\\s+)?(?:ore\\s+)?|\\s*:?\\s*)|\\bore\\s+|\\bh\\s?|alle ore\\s+|dalle ore\\s+)' + HH + '(?:\\s*(?:-|–|alle|\\/)\\s*' + HH + ')?(?:\\s*(?:fino a (?:fine evento|chiusura)|a fine evento|fino alla chiusura))?',
+  'gi');
+function fmtH(h){ const m = h.match(/(\d{1,2})(?:[:.](\d{2}))?/); return m ? `${+m[1]}:${m[2] || '00'}` : h; }
+function normTime(t){
+  const hs = t.match(new RegExp(HH, 'g')) || [];
+  const tail = /fine evento|chiusura/i.test(t) ? ' – fine evento' : '';
+  const pre = (t.match(/^(inizio|ritrovo|arrivo|convocazione)/i) || [''])[0];
+  if (hs.length >= 2) return `${fmtH(hs[0])}–${fmtH(hs[1])}`;
+  if (hs.length === 1) return (pre ? cap(pre.toLowerCase()) + ' ore ' : 'Ore ') + fmtH(hs[0]) + tail;
+  return t;
+}
+const normDate = d => cap(d.replace(/^(?:il|giorno|nei giorni|giorni)\s+/i,'').replace(/\s+/g,' ').trim());
+
+const ABB = /(abbigliament|dress ?code|outfit|divisa|uniform|indoss|vestit|tailleur|scarp|tacc|décolleté|decollete|camicia|camicetta|pantalon|gonna|completo|tubino|t-?shirt|maglia|polo\b|felpa|total ?(black|white|nero|bianco)|calze|collant|giacca|blazer|sneaker|ballerine|trucco|make ?up|capelli raccolti|chignon|coda alta)/i;
+const MANS = /(mansion|si occuper|vi occuper|ti occuper|occuparsi|dovr[aà]nno|dovr[aà]\b|attività di|compiti|accoglienza|accredit|registrazion|check-?in|distribuzion|volantin|flyer|gadget|sampling|guardaroba|info ?point|assistenza|degustazion|vendita|promozione|presentazione|gestione|supporto|welcome|desk|smistamento|consegna|raccolta dati|lead|indicazioni|accompagn|cerimonial|servizio ai tavoli|servizio catering|allestimento|animazione|hostess di sala|controllo (?:accessi|biglietti)|scansione|badge)/i;
+const REQ_STRONG = /(requisit|si richiede|richiest|necessari|indispensabil|preferibil|gradit|inglese|francese|spagnolo|tedesco|russo|cinese|arabo|portoghese|giapponese|olandese|lingu[ae]|madrelingua|bilingue|bella presenza|altezza|\balta\b|\bcm\b|età|\banni\b|maggiorenn|esperienza|automunit|patente|auto propria|mezzo proprio|partita iva|p\.?\s?iva|ritenuta|taglia|tatuagg|piercing|haccp|attestato|certificat)/i;
+const REQ_WEAK = /(solare|sorridente|puntual|serietà|seri[ae]?\b|professionalit|predisposizione|attitudine|capacità|conoscenza|competenz|dimestichezza|doti|comunicativ|empati|carattere|dinamic|proattiv|flessibil|disponibilit|resistenza|bel sorriso|pc|computer|ipad|tablet)/i;
+const NOISE = /(€|\beuro\b|compenso|retribu|pagament|\bpaga\b|rimborso|cachet|gettone|lordi|netti|@|whatsapp|\+?\d[\d\s]{8,}|candidat|candidarsi|invia(?:re)?\s+(?:il\s+)?(?:cv|curriculum|foto)|curriculum|per info|contattaci|contattare|scrivici|scrivere a|link in bio)/i;
+const ROLE_RE = /(?:cerchiamo|cercasi|ricerchiamo|selezioniamo|siamo alla ricerca di|stiamo cercando|si cerca(?:no)?|ricerca di)\s+/i;
 
 // Ruolo: solo poche parole (es. "Hostess per fiera EICMA"). Date, orari, luoghi e requisiti vanno negli altri campi.
 function shortRole(r){
   if (!r) return '';
   r = ' ' + clean(r).replace(/^(n\.?\s*)/i,'') + ' ';
-  // togli i requisiti messi dentro al ruolo ("hostess bella presenza con inglese fluente per…")
   r = r.replace(/\s(?:di\s)?bella presenza|\sautomunit\w*|\smadrelingua\s+\w+|\scon\s+(?:(?:buona|ottima|ottime|discreta|minima)\s+)?(?:inglese|esperienza|conoscenza|predisposizione|capacità|patente|auto|partita iva)(?:\s+(?!per\b)[\wà-ù']+){0,3}/gi, '');
   const stops = [
-    /[.,;:!?()\[\]–—]|\s-\s/,                                   // punteggiatura
-    /\s(?:a|ad|zona|in zona|nella|nel)\s+(?=[A-ZÀ-Ù])/,         // luogo: "a Milano"
+    /[.,;:!?()\[\]–—]|\s-\s/,
+    /\s(?:a|ad|zona|in zona|nella|nel)\s+(?=[A-ZÀ-Ù])/,
     /\s(?:presso|nei|negli|nelle|all'interno|nei pressi)\s/i,
     /\s(?:il|dal|dall'|nei|nelle|nel|giorno|giorni|giovedì|lunedì|martedì|mercoledì|venerdì|sabato|domenica|weekend|fine settimana)\s+(?=\d|[a-zà-ù]+\s+\d)/i,
     /\s\d{1,2}(?:[\/.:]\d{1,2}|\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre))/i,
@@ -149,61 +190,149 @@ function shortRole(r){
   return cap(stripEnd(r));
 }
 
-function parse(text){
-  const out = {ruolo:'',luogo:'',date:'',orari:'',compenso:'',requisiti:[],contatto:''};
-  const lines = text.split(/\r?\n/).map(clean).filter(Boolean);
-  let current = null; const loose = [];
-  for (const ln of lines){
-    const m = ln.match(/^([^:]{2,30}):\s*(.*)$/);
-    let key = null;
-    if (m) key = Object.keys(KEYS).find(k => KEYS[k].test(m[1].trim()));
-    if (key){
-      current = key;
-      const v = m[2].trim();
-      if (key === 'requisiti'){ if (v) out.requisiti.push(...v.split(/\s*[,;]\s*/)); }
-      else out[key] = v;
-      if (key === 'ruolo') loose.push(v);
-      continue;
-    }
-    if (current === 'requisiti' && !/[@]|\d{3}\s?\d{3}/.test(ln) && ln.length < 90){ out.requisiti.push(ln); continue; }
-    current = null; loose.push(ln);
-  }
-  const all = loose.join(' ');
-  const full = lines.join(' ');
+// spezza un elenco in voci: righe, ";" e "," (ma non le virgole dentro i numeri tipo 1,70)
+const splitItems = s => s.split(/\s*(?:;|,(?!\d)|\s[•·]\s|\s-\s)\s*/).map(x => x.trim()).filter(Boolean);
+const tidy = s => cap(stripEnd(clean(s).replace(/^(?:e|ed|anche|inoltre|oltre a)\s+/i,'')));
+const hasSchedule = s => { RE_DATE.lastIndex = 0; RE_TIME.lastIndex = 0; return RE_DATE.test(s) || RE_TIME.test(s); };
 
-  if (!out.ruolo){
-    const m = full.match(/(?:cerchiamo|cercasi|ricerchiamo|selezioniamo|siamo alla ricerca di|stiamo cercando|si cerca(?:no)?)\s+([^.!\n]+)/i);
-    out.ruolo = m ? m[1] : (loose[0] || '');
+function reqItems(s){
+  s = s.replace(/^(?:requisiti(?: richiesti)?|si richiede(?:no)?|(?:è|sono) richiest[aieo]|richiest[aieo]|cerchiamo (?:ragazz[ie]|persone|candidat[ie])|necessari[ao]?|indispensabil[ei])\s*:?\s*/i,'');
+  return splitItems(s).flatMap(it => it.split(/\s+e\s+(?=(?:bella|ottim|buon|conoscenza|esperienza|automunit|patente|disponibilit|predisposizione|capacità|altezza|età|inglese|francese|spagnolo|tedesco|partita|serietà|puntualità|solarità))/i))
+    .map(tidy).filter(it => it && !NOISE.test(it) && !hasSchedule(it) && (REQ_STRONG.test(it) || REQ_WEAK.test(it)));
+}
+function abbItems(s){
+  s = s.replace(/^(?:abbigliamento(?: richiesto)?|dress ?code|outfit|divisa|look)\s*:?\s*/i,'');
+  // un dress code è più leggibile se resta unito ("Total black: camicia nera, pantalone nero"); si spezza solo su ";" o a capo
+  return s.split(/\s*(?:;|\.\s+(?=[A-ZÀ-Ù]))\s*/).map(tidy).filter(it => it && !NOISE.test(it));
+}
+function mansItems(s){
+  s = s.replace(/^(?:mansioni|attività(?: previste)?|compiti|cosa farai|di cosa ti occuperai)\s*:?\s*/i,'')
+       .replace(/^(?:la risorsa|le risorse|la hostess|le hostess|il candidato|la candidata|i candidati|lo staff|il personale|le ragazze|i ragazzi)?\s*(?:si occuperà|si occuperanno|dovrà occuparsi|dovranno occuparsi|dovrà|dovranno|avrà il compito|avranno il compito|sarà addett[ao]|saranno addett[ie])\s*(?:di|del|della|dell'|dei|delle|alla|al|a)?\s*/i,'');
+  return splitItems(s).map(tidy).filter(it => it && !NOISE.test(it) && !hasSchedule(it));
+}
+
+function parse(text){
+  const out = {ruolo:'', luogo:'', date:'', orari:'', requisiti:[], abbigliamento:[], mansioni:[]};
+  const rawLines = text.split(/\r?\n/);
+  const sections = []; // {key, text}
+  let current = null;
+  for (const raw of rawLines){
+    const ln = clean(raw);
+    if (!ln){ current = null; continue; }
+    let m = ln.match(/^([^:]{2,32}):\s*(.*)$/);
+    let key = m ? Object.keys(KEYS).find(k => KEYS[k].test(m[1].trim())) : null;
+    if (!key){
+      // intestazione senza ":" (es. "Requisiti" da sola, o "Dress code fornito dal cliente")
+      for (const k of ['requisiti','abbigliamento','mansioni','dateorari','orari']){
+        const src = KEYS[k].source.replace(/\$$/, '');
+        const mm = ln.match(new RegExp(src + '(?:\\s*[-–]\\s*|\\s+|$)(.*)$', 'i'));
+        if (mm && (ln.length < 70 || !mm[mm.length-1])){ key = k; m = [ln, mm[1], k === 'abbigliamento' ? ln : mm[mm.length-1]]; break; }
+      }
+    }
+    if (key){ current = {key, parts: m[2] ? [m[2]] : []}; sections.push(current); continue; }
+    if (current){
+      const bullet = /^\s*(?:[-–•*·▪︎◦✓✔]|\d+[.)])\s*/.test(raw);
+      const k = current.key;
+      let cont = false;
+      if (['requisiti','mansioni','abbigliamento'].includes(k))
+        cont = (bullet || ln.length < 60) && !ROLE_RE.test(ln) && !NOISE.test(ln) && (k === 'abbigliamento' || !ABB.test(ln));
+      else if (['date','orari','dateorari'].includes(k))
+        cont = hasSchedule(ln) && ln.length < 90;
+      if (cont){ current.parts.push(ln); continue; }
+    }
+    current = null;
+    sections.push({key: null, parts: [ln]});
   }
-  out.ruolo = shortRole(out.ruolo);
+  const schedTexts = [];
+  for (const sec of sections){
+    const body = sec.parts.join('\n');
+    switch (sec.key){
+      case 'ruolo': out.ruolo = out.ruolo || body; schedTexts.push(body); break;
+      case 'luogo': out.luogo = out.luogo || sec.parts.join(', '); break;
+      case 'date': case 'orari': case 'dateorari': schedTexts.push(...sec.parts); break;
+      case 'requisiti': sec.parts.forEach(p => out.requisiti.push(...reqItems(p).length ? reqItems(p) : splitItems(p).map(tidy).filter(x => !NOISE.test(x) && !hasSchedule(x)))); break;
+      case 'abbigliamento': sec.parts.forEach(p => out.abbigliamento.push(...abbItems(p))); break;
+      case 'mansioni': sec.parts.forEach(p => out.mansioni.push(...mansItems(p))); break;
+      case 'ignora': break;
+      default: {
+        // testo libero: frase per frase
+        for (let sent of body.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ù0-9])/)){
+          sent = sent.trim(); if (!sent) continue;
+          if (ROLE_RE.test(sent)){
+            if (!out.ruolo) out.ruolo = sent.split(ROLE_RE).pop();
+            schedTexts.push(sent);
+            // requisiti e mansioni scritti dentro la frase del ruolo
+            (sent.match(/bella presenza|automunit\w*|madrelingua \w+|(?:ottim[ao]|buon[ao]|fluente)?\s*(?:conoscenza (?:della lingua |dell')?)?(?:inglese|francese|spagnolo|tedesco|russo|cinese|arabo)(?: fluente| base| ottimo)?|con esperienza(?: (?:in|nel|nella|come) [^,.;]{2,30})?/gi) || [])
+              .forEach(x => out.requisiti.push(tidy(x.replace(/^con\s+/i,''))));
+            const mm = sent.match(/(?:che si occuper[aà](?:nno)?|che dovr[aà](?:nno)? occuparsi|addett[aeio] (?:all[ae']?|al))\s*(?:di\s+)?([^.;]+)/i);
+            if (mm) out.mansioni.push(...mansItems(mm[1]));
+            continue;
+          }
+          if (NOISE.test(sent) && !ABB.test(sent) && !MANS.test(sent) && !REQ_STRONG.test(sent)) { schedTexts.push(sent); continue; }
+          if (ABB.test(sent)) { out.abbigliamento.push(...abbItems(sent)); continue; }
+          const reqLead = /^(?:requisit|si richiede|richiest|è richiest|sono richiest|necessari|indispensabil|preferibil|cerchiamo (?:ragazz|persone|candidat))/i.test(sent);
+          if (reqLead || (REQ_STRONG.test(sent) && !/^(?:la risorsa|le risorse|le hostess|la hostess|si occuper|dovr)/i.test(sent))) {
+            const items = reqItems(sent); if (items.length) out.requisiti.push(...items);
+            if (hasSchedule(sent)) schedTexts.push(sent);
+            continue;
+          }
+          if (MANS.test(sent)) { out.mansioni.push(...mansItems(sent)); if (hasSchedule(sent)) schedTexts.push(sent); continue; }
+          if (REQ_WEAK.test(sent) && !hasSchedule(sent)) { out.requisiti.push(...reqItems(sent)); continue; }
+          schedTexts.push(sent);
+        }
+      }
+    }
+  }
+
+  // ---- date e orari: abbina ogni orario alla data che lo precede ----
+  const entries = []; let general = [];
+  for (const t of schedTexts){
+    const toks = [];
+    RE_DATE.lastIndex = 0; let m;
+    while ((m = RE_DATE.exec(t))) toks.push({type:'d', i:m.index, end:m.index + m[0].length, v:m[0]});
+    RE_TIME.lastIndex = 0;
+    while ((m = RE_TIME.exec(t))){
+      const i = m.index, e = i + m[0].length;
+      if (toks.some(d => d.type === 'd' && i < d.end && e > d.i)) continue; // dentro una data (es. "12-13 dicembre")
+      toks.push({type:'t', i, end:e, v:m[0]});
+    }
+    toks.sort((a,b) => a.i - b.i);
+    let last = null;
+    for (const tk of toks){
+      if (tk.type === 'd'){ last = {date: normDate(tk.v), times: []}; entries.push(last); }
+      else { const tm = normTime(tk.v); if (last) last.times.push(tm); else general.push(tm); }
+    }
+  }
+  const dates = uniq(entries.map(e => e.date));
+  out.date = dates.join('\n');
+  const withTimes = entries.filter(e => e.times.length);
+  const distinct = uniq(withTimes.map(e => e.times.join(' / ')));
+  general = uniq(general);
+  if (withTimes.length && (distinct.length > 1 || (withTimes.length < entries.length && dates.length > 1))) {
+    // orari diversi per giorno: una riga per data
+    const lines = uniq(withTimes.map(e => `${e.date}: ${uniq(e.times).join(' / ')}`));
+    out.orari = (general.length ? [general.join(' / ')] : []).concat(lines).join('\n');
+  } else {
+    out.orari = uniq([...general, ...withTimes.flatMap(e => e.times)]).join(' / ');
+  }
+
+  // ---- luogo ----
   if (!out.luogo){
-    const m = all.match(/\b(?:a|presso|in zona|zona|ad)\s+((?:il |la |lo |l')?[A-ZÀ-Ù][\wÀ-ù'’]+(?:\s+(?:di|del|della|dei|de|d')?\s*[A-ZÀ-Ù][\wÀ-ù'’]+)*)/);
-    if (m && !new RegExp('^('+MESI+')$','i').test(m[1])) out.luogo = m[1];
+    const all = schedTexts.join(' ');
+    const m = all.match(/\b(?:a|presso|in zona|zona|ad|location:?)\s+((?:il |la |lo |l')?[A-ZÀ-Ù][\wÀ-ù'’]+(?:\s+(?:di|del|della|dei|de|d'|in)?\s*[A-ZÀ-Ù][\wÀ-ù'’]+)*)/);
+    if (m && !new RegExp('^(' + MESI + '|' + GG + ')$','i').test(m[1])) out.luogo = m[1];
   }
-  if (!out.date){
-    const m = all.match(new RegExp('((?:(?:dal|il|nei giorni|giorni|giorno|sabato|domenica|lunedì|martedì|mercoledì|giovedì|venerdì)\\s+)*\\d{1,2}(?:\\s*(?:e|,|-|–|al|all\'|/)\\s*\\d{1,2})*(?:\\s+(?:'+MESI+')|/\\d{1,2}(?:/\\d{2,4})?)(?:\\s*(?:al|-|–)\\s*\\d{1,2}(?:\\s+(?:'+MESI+')|/\\d{1,2}(?:/\\d{2,4})?))?)','i'));
-    if (m) out.date = m[1].replace(/^(il|giorno|nei giorni|giorni)\s+/i,'');
+
+  out.ruolo = shortRole(out.ruolo);
+  if (out.ruolo && out.ruolo === out.ruolo.toUpperCase()){
+    // annuncio scritto tutto maiuscolo: minuscolo, ma le sigle (EICMA, MIDO…) restano maiuscole
+    const COMUNI = /^(hostess|steward|stewart|promoter|modelle|modelli|modella|per|fiera|fiere|evento|eventi|congresso|convegno|sfilata|stand|degustazione|vini|vino|di|del|della|dei|delle|e|ed|in|con|a|al|alla|la|il|le|lo|gli|un|una|uno|aziendale|aziendali|ragazze|ragazzi|personale|staff|figuranti|cameriere|camerieri|barman|animatori|animatrici|receptionist|interpreti|accoglienza|hostes|addetti|addette|promozione|lancio|prodotto|showroom|concerto|festival|matrimonio|gala|cena|inaugurazione|negozio|punto|vendita|centro|commerciale|supermercato|supermercati)$/i;
+    out.ruolo = cap(out.ruolo.split(' ').map(w => COMUNI.test(w) || /\d/.test(w) ? w.toLowerCase() : w).join(' '));
   }
-  if (!out.orari){
-    const m = all.match(/(dalle\s+(?:ore\s+)?\d{1,2}(?:[:.]\d{2})?\s+alle\s+(?:ore\s+)?\d{1,2}(?:[:.]\d{2})?|\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2}|ore\s+\d{1,2}[:.]\d{2})/i);
-    if (m) out.orari = m[1].replace(/\./g,':');
-  }
-  if (!out.compenso){
-    const m = all.match(/((?:€\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s*(?:€|euro))(?:\s*(?:lordi|netti|lorde|nette))?(?:\s*(?:\/\s*h|\/\s*ora|l'ora|all'ora|orari|a giornata|al giorno|\/\s*giorno|a turno|a evento|giornalieri))?(?:\s*(?:lordi|netti))?)/i);
-    if (m) out.compenso = m[1];
-  }
-  if (!out.requisiti.length){
-    const re = /(bella presenza|inglese|francese|spagnolo|tedesco|lingua|esperienza|altezza|automunit|patente|disponibilità|predisposizione|capacità|conoscenza|età|anni|taglia|solare|puntual|partita iva|p\.?\s?iva)/i;
-    const req = full.match(/requisiti[^:]*:?\s*([^.!]+)/i);
-    if (req) out.requisiti = req[1].split(/\s*[,;]\s*|\s+e\s+(?=[a-z])/i);
-    else loose.forEach(l => { if (re.test(l) && l.length < 90 && !/@/.test(l)) out.requisiti.push(l); });
-  }
-  if (!out.contatto){
-    const sentence = loose.flatMap(l => l.split(/(?<=[.!])\s+/)).find(s =>/@|whatsapp|\+?\d[\d\s]{8,}|candid|invia|cv/i.test(s));
-    if (sentence) out.contatto = stripEnd(sentence);
-  }
-  out.requisiti = [...new Set(out.requisiti.map(s => cap(stripEnd(clean(s)))).filter(s => s && s.length > 1))].slice(0,6);
-  for (const k of ['ruolo','luogo','date','orari','compenso','contatto']) out[k] = cap(stripEnd(out[k] || ''));
+  out.luogo = cap(stripEnd(out.luogo));
+  out.requisiti = uniq(out.requisiti.map(tidy)).slice(0,8);
+  out.abbigliamento = uniq(out.abbigliamento.map(tidy)).slice(0,5);
+  out.mansioni = uniq(out.mansioni.map(tidy)).slice(0,6);
   return out;
 }
 
@@ -223,35 +352,44 @@ function wrap(text, maxW, maxLines){
 function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x,y,w,h,r) : ctx.rect(x,y,w,h); }
 function setSpacing(px){ if ('letterSpacing' in ctx) ctx.letterSpacing = px + 'px'; }
 
-function read(){ const v = {}; F.forEach(k => v[k] = $('f_'+k).value.trim()); v.requisiti = v.requisiti.split(/\n/).map(s=>s.trim()).filter(Boolean); return v; }
+function read(){ const v = {}; F.forEach(k => v[k] = $('f_'+k).value.split(/\n/).map(s=>s.trim()).filter(Boolean)); v.ruolo = v.ruolo.join(' '); v.luogo = v.luogo.join(', '); return v; }
 
 function render(){
   const v = read(), T = BRAND.themes[$('theme').value] || BRAND.themes.smeraldo, C = {...BRAND.base, ...T, ctaLabel:T.band}, maxW = W - PAD*2;
   const LIMIT = 1560, CTA_Y = 1600, CTA_H = 230;
   const roleText = (v.ruolo || 'Ruolo cercato').toUpperCase();
-  const info = [['DOVE',v.luogo],['QUANDO',v.date],['ORARI',v.orari]].filter(x => x[1]);
+  // blocchi: testo (DOVE/QUANDO/ORARI, una riga per voce) e elenchi puntati (MANSIONI/ABBIGLIAMENTO/REQUISITI)
+  const specs = [
+    {lab:'DOVE', items: v.luogo ? [v.luogo] : [], list:false},
+    {lab:'QUANDO', items: v.date, list:false},
+    {lab:'ORARI', items: v.orari, list:false},
+    {lab:'MANSIONI', items: v.mansioni, list:true},
+    {lab:'ABBIGLIAMENTO', items: v.abbigliamento, list:true},
+    {lab:'REQUISITI', items: v.requisiti, list:true}
+  ].filter(b => b.items.length);
   const roleTop = 560;
-  // layout adattivo: prova scale decrescenti finché tutto entra sopra il box "Candidati"
   function layout(s){
     let rs = Math.round(64*s), role;
     do { ctx.font = font(700, rs); role = wrap(roleText, maxW, 0); if (role.lines.length <= 3) break; rs -= 4; } while (rs > 42);
     ctx.font = font(700, rs); role = wrap(roleText, maxW, 4);
     const roleLH = rs * 1.08, bandEnd = Math.round(roleTop + role.lines.length * roleLH + 70);
-    let y = bandEnd + 76*s; const blocks = [];
-    for (const [lab,val] of info){
-      ctx.font = font(700, 56*s); const w = wrap(val, maxW, 2);
-      blocks.push({t:'info', lab, lines:w.lines, y}); y += 42*s + w.lines.length*66*s + 40*s;
+    const many = specs.length > 4;                     // con tanti blocchi si usano due colonne per DOVE/QUANDO/ORARI
+    let y = bandEnd + 70*s; const blocks = [];
+    const VS = (many ? 46 : 54)*s, VLH = VS*1.18, LS = 40*s, LLH = LS*1.22, GAP = 36*s;
+    for (const b of specs){
+      const indent = b.list ? 46*s : 0, items = [];
+      let yy = y + 42*s;
+      ctx.font = b.list ? font(600, LS) : font(700, VS);
+      for (const it of b.items){
+        const w = wrap(it, maxW - indent, b.list ? 3 : 2);
+        items.push({lines:w.lines, y:yy}); yy += w.lines.length*(b.list ? LLH : VLH) + (b.list ? 10*s : 4*s);
+      }
+      blocks.push({...b, y, items, VS, VLH, LS, LLH, indent}); y = yy + GAP;
     }
-    if (v.requisiti.length){
-      y += 8*s; const items = []; let yy = y + 42*s + 12*s;
-      ctx.font = font(600, 46*s);
-      for (const r of v.requisiti){ const w = wrap(r, maxW - 48*s, 2); items.push({lines:w.lines, y:yy}); yy += w.lines.length*56*s + 14*s; }
-      blocks.push({t:'req', y, items}); y = yy;
-    }
-    return {s, rs, role, roleLH, bandEnd, blocks, bottom:y};
+    return {s, rs, role, roleLH, bandEnd, blocks, bottom:y - GAP};
   }
   let L;
-  for (let i = 0; i <= 12; i++){ L = layout(1 - i*0.04); if (L.bottom <= LIMIT) break; }
+  for (let i = 0; i <= 15; i++){ L = layout(1 - i*0.04); if (L.bottom <= LIMIT) break; }
   const {s, rs, role, roleLH, bandEnd, blocks} = L;
 
   // sfondo
@@ -285,16 +423,15 @@ function render(){
   // blocchi info
   ctx.textBaseline = 'top';
   for (const b of blocks){
-    if (b.t === 'info'){
-      ctx.fillStyle = C.label; ctx.font = font(800, 32*s); setSpacing(5*s); ctx.fillText(b.lab, PAD, b.y); setSpacing(0);
-      ctx.fillStyle = C.ink; ctx.font = font(700, 56*s);
-      b.lines.forEach((l,i) => ctx.fillText(l, PAD, b.y + 42*s + i*66*s));
-    } else {
-      ctx.fillStyle = C.label; ctx.font = font(800, 32*s); setSpacing(5*s); ctx.fillText('REQUISITI', PAD, b.y); setSpacing(0);
-      ctx.font = font(600, 46*s);
-      for (const it of b.items){
-        ctx.fillStyle = C.label; ctx.beginPath(); ctx.arc(PAD + 10*s, it.y + 26*s, 10*s, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle = C.ink; it.lines.forEach((l,i) => ctx.fillText(l, PAD + 48*s, it.y + i*56*s));
+    ctx.fillStyle = C.label; ctx.font = font(800, 32*s); setSpacing(5*s); ctx.fillText(b.lab, PAD, b.y); setSpacing(0);
+    for (const it of b.items){
+      if (b.list){
+        ctx.fillStyle = C.label; ctx.beginPath(); ctx.arc(PAD + 10*s, it.y + b.LS*0.56, 9*s, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = C.ink; ctx.font = font(600, b.LS);
+        it.lines.forEach((l,i) => ctx.fillText(l, PAD + b.indent, it.y + i*b.LLH));
+      } else {
+        ctx.fillStyle = C.ink; ctx.font = font(700, b.VS);
+        it.lines.forEach((l,i) => ctx.fillText(l, PAD, it.y + i*b.VLH));
       }
     }
   }
@@ -317,7 +454,7 @@ let raf = 0; const schedule = () => { cancelAnimationFrame(raf); raf = requestAn
 /* ---------- AZIONI ---------- */
 function fill(){
   const p = parse($('raw').value);
-  F.forEach(k => $('f_'+k).value = k === 'requisiti' ? p.requisiti.join('\n') : p[k]);
+  F.forEach(k => $('f_'+k).value = Array.isArray(p[k]) ? p[k].join('\n') : (p[k] || ''));
   schedule();
 }
 const fileName = () => 'storia-' + (($('f_ruolo').value || 'annuncio') + '-' + ($('f_date').value || '')).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60) + '.png';
