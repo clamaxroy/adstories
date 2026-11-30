@@ -209,8 +209,8 @@ function render(){
   const roleTop = 560;
   // layout adattivo: prova scale decrescenti finché tutto entra sopra il box "Candidati"
   function layout(s){
-    let rs = Math.round(88*s), role;
-    do { ctx.font = font(700, rs); role = wrap(roleText, maxW, 0); if (role.lines.length <= 3) break; rs -= 4; } while (rs > 52);
+    let rs = Math.round(64*s), role;
+    do { ctx.font = font(700, rs); role = wrap(roleText, maxW, 0); if (role.lines.length <= 3) break; rs -= 4; } while (rs > 42);
     ctx.font = font(700, rs); role = wrap(roleText, maxW, 4);
     const roleLH = rs * 1.08, bandEnd = Math.round(roleTop + role.lines.length * roleLH + 70);
     let y = bandEnd + 76*s; const blocks = [];
