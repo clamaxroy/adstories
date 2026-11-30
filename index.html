@@ -126,6 +126,29 @@ const clean = s => s.replace(/\p{Extended_Pictographic}|️|‍/gu,'').replace(/
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 const stripEnd = s => s.replace(/[\s.,;:!]+$/,'');
 
+// Ruolo: solo poche parole (es. "Hostess per fiera EICMA"). Date, orari, luoghi e requisiti vanno negli altri campi.
+function shortRole(r){
+  if (!r) return '';
+  r = ' ' + clean(r).replace(/^(n\.?\s*)/i,'') + ' ';
+  // togli i requisiti messi dentro al ruolo ("hostess bella presenza con inglese fluente per…")
+  r = r.replace(/\s(?:di\s)?bella presenza|\sautomunit\w*|\smadrelingua\s+\w+|\scon\s+(?:(?:buona|ottima|ottime|discreta|minima)\s+)?(?:inglese|esperienza|conoscenza|predisposizione|capacità|patente|auto|partita iva)(?:\s+(?!per\b)[\wà-ù']+){0,3}/gi, '');
+  const stops = [
+    /[.,;:!?()\[\]–—]|\s-\s/,                                   // punteggiatura
+    /\s(?:a|ad|zona|in zona|nella|nel)\s+(?=[A-ZÀ-Ù])/,         // luogo: "a Milano"
+    /\s(?:presso|nei|negli|nelle|all'interno|nei pressi)\s/i,
+    /\s(?:il|dal|dall'|nei|nelle|nel|giorno|giorni|giovedì|lunedì|martedì|mercoledì|venerdì|sabato|domenica|weekend|fine settimana)\s+(?=\d|[a-zà-ù]+\s+\d)/i,
+    /\s\d{1,2}(?:[\/.:]\d{1,2}|\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre))/i,
+    /\s(?:dalle|ore|orari|orario|turni?|full time|part time|per (?:il|i|le|la) (?:giorn|prossim|period|mese|mesi|settiman)\w*)\b/i,
+    /\s(?:con|che|automunit\w*|requisiti|richiest\w*|compenso|retribu\w*|paga|€|euro|bella presenza|esperienza|inglese|disponibil\w*|urgente|urgentemente|da inserire|da subito)\b/i
+  ];
+  let cut = r.length;
+  for (const re of stops){ const m = r.slice(1).match(re); if (m && m.index + 1 < cut) cut = m.index + 1; }
+  r = r.slice(0, cut).trim().replace(/\s+(?:e|per|di|del|della|da|in|a|al|alla)$/i,'').trim();
+  const words = r.split(/\s+/);
+  if (words.length > 7) r = words.slice(0,7).join(' ');
+  return cap(stripEnd(r));
+}
+
 function parse(text){
   const out = {ruolo:'',luogo:'',date:'',orari:'',compenso:'',requisiti:[],contatto:''};
   const lines = text.split(/\r?\n/).map(clean).filter(Boolean);
@@ -139,6 +162,7 @@ function parse(text){
       const v = m[2].trim();
       if (key === 'requisiti'){ if (v) out.requisiti.push(...v.split(/\s*[,;]\s*/)); }
       else out[key] = v;
+      if (key === 'ruolo') loose.push(v);
       continue;
     }
     if (current === 'requisiti' && !/[@]|\d{3}\s?\d{3}/.test(ln) && ln.length < 90){ out.requisiti.push(ln); continue; }
@@ -148,18 +172,16 @@ function parse(text){
   const full = lines.join(' ');
 
   if (!out.ruolo){
-    const m = full.match(/(?:cerchiamo|cercasi|ricerchiamo|selezioniamo|siamo alla ricerca di|stiamo cercando)\s+(?:n\.?\s*)?(?:\d+\s+)?(.+?)(?=\s+(?:per\s+(?:un|una|l'|il|la|evento|fiera|evento)|a\s+[A-Z]|presso|in zona|il\s+\d|dal\s+\d|per il)|[.!\n]|$)/i);
-    if (m) out.ruolo = stripEnd(m[1]);
-    else if (loose[0]) out.ruolo = stripEnd(loose[0]).slice(0,80);
-    const ev = full.match(/\bper\s+((?:un[ao']?\s+|l'|il\s+|la\s+)?(?:evento|fiera|congresso|convention|sfilata|inaugurazione|promo\w*|degustazion\w+|concerto|festival|meeting|gala|lancio|stand)[^.,!]{0,40})/i);
-    if (ev && out.ruolo && out.ruolo.length < 40) out.ruolo += ' per ' + stripEnd(ev[1]).replace(/\s+(a|il|dal|presso)\s.*$/i,'');
+    const m = full.match(/(?:cerchiamo|cercasi|ricerchiamo|selezioniamo|siamo alla ricerca di|stiamo cercando|si cerca(?:no)?)\s+([^.!\n]+)/i);
+    out.ruolo = m ? m[1] : (loose[0] || '');
   }
+  out.ruolo = shortRole(out.ruolo);
   if (!out.luogo){
     const m = all.match(/\b(?:a|presso|in zona|zona|ad)\s+((?:il |la |lo |l')?[A-ZÀ-Ù][\wÀ-ù'’]+(?:\s+(?:di|del|della|dei|de|d')?\s*[A-ZÀ-Ù][\wÀ-ù'’]+)*)/);
     if (m && !new RegExp('^('+MESI+')$','i').test(m[1])) out.luogo = m[1];
   }
   if (!out.date){
-    const m = all.match(new RegExp('((?:(?:dal|il|nei giorni|giorni|giorno|sabato|domenica|lunedì|martedì|mercoledì|giovedì|venerdì)\\s+)*\\d{1,2}(?:\\s*(?:e|,|-|–|al|/)\\s*\\d{1,2})*(?:\\s+(?:'+MESI+')|/\\d{1,2}(?:/\\d{2,4})?)(?:\\s*(?:al|-|–)\\s*\\d{1,2}(?:\\s+(?:'+MESI+')|/\\d{1,2}(?:/\\d{2,4})?))?)','i'));
+    const m = all.match(new RegExp('((?:(?:dal|il|nei giorni|giorni|giorno|sabato|domenica|lunedì|martedì|mercoledì|giovedì|venerdì)\\s+)*\\d{1,2}(?:\\s*(?:e|,|-|–|al|all\'|/)\\s*\\d{1,2})*(?:\\s+(?:'+MESI+')|/\\d{1,2}(?:/\\d{2,4})?)(?:\\s*(?:al|-|–)\\s*\\d{1,2}(?:\\s+(?:'+MESI+')|/\\d{1,2}(?:/\\d{2,4})?))?)','i'));
     if (m) out.date = m[1].replace(/^(il|giorno|nei giorni|giorni)\s+/i,'');
   }
   if (!out.orari){
