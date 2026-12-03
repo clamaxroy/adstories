@@ -105,7 +105,13 @@ const BRAND = {
     blu:      { name:'Blu elettrico',  band:'#1D4ED8', label:'#60A5FA' },
     bordeaux: { name:'Bordeaux',       band:'#8E1B3F', label:'#F0718F' },
     arancio:  { name:'Arancio',        band:'#E0560B', label:'#FF9A4D' },
-    viola:    { name:'Viola',          band:'#6D28D9', label:'#B197FC' }
+    viola:    { name:'Viola',          band:'#6D28D9', label:'#B197FC' },
+    // ispirati ai Pantone più celebri (valori HEX approssimati)
+    classicblue: { name:'Classic Blue (Pantone 19-4052)', band:'#0F4C81', label:'#7FB0E0' },
+    vivamagenta: { name:'Viva Magenta (Pantone 18-1750)', band:'#BE3455', label:'#F27A98' },
+    veryperi:    { name:'Very Peri (Pantone 17-3938)',    band:'#6667AB', label:'#A9AAE8' },
+    marsala:     { name:'Marsala (Pantone 18-1438)',      band:'#955251', label:'#D9918F' },
+    mochamousse: { name:'Mocha Mousse (Pantone 17-1230)', band:'#A47864', label:'#D6AE9B', cta:'#7A5442' }
   }
 };
 /* ============================================================================== */
@@ -355,7 +361,7 @@ function setSpacing(px){ if ('letterSpacing' in ctx) ctx.letterSpacing = px + 'p
 function read(){ const v = {}; F.forEach(k => v[k] = $('f_'+k).value.split(/\n/).map(s=>s.trim()).filter(Boolean)); v.ruolo = v.ruolo.join(' '); v.luogo = v.luogo.join(', '); return v; }
 
 function render(){
-  const v = read(), T = BRAND.themes[$('theme').value] || BRAND.themes.smeraldo, C = {...BRAND.base, ...T, ctaLabel:T.band}, maxW = W - PAD*2;
+  const v = read(), T = BRAND.themes[$('theme').value] || BRAND.themes.smeraldo, C = {...BRAND.base, ...T, ctaLabel:T.cta || T.band}, maxW = W - PAD*2;
   const LIMIT = 1560, CTA_Y = 1600, CTA_H = 230;
   const roleText = (v.ruolo || 'Ruolo cercato').toUpperCase();
   // blocchi: testo (DOVE/QUANDO/ORARI, una riga per voce) e elenchi puntati (MANSIONI/ABBIGLIAMENTO/REQUISITI)
