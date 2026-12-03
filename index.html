@@ -11,16 +11,25 @@
 :root{--bg:#f3f3f1;--card:#fff;--ink:#141414;--muted:#6b6b6b;--line:#e2e2de;--acc:#00875A}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif}
-header{padding:14px max(4vw,16px);display:flex;align-items:center;gap:14px;background:#00875A;color:#fff}
+header{padding:14px max(4vw,16px);display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;background:#00875A;color:#fff}
 header img{width:56px;height:56px;flex:none}
-header div{display:flex;flex-direction:column}
+header .ttl{display:flex;flex-direction:column;flex:1 1 180px;min-width:0}
 footer{text-align:center;padding:22px 16px 30px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 footer b{color:var(--ink)}
 select{width:100%;font:16px Archivo,system-ui,sans-serif;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fafaf8;color:var(--ink);min-height:46px}
 select:focus{outline:2px solid var(--acc);outline-offset:1px}
 .swatch{display:flex;gap:6px;margin-top:8px}.swatch i{width:28px;height:28px;border-radius:50%;border:1px solid var(--line)}
 header h1{font-size:22px;margin:0;font-weight:800}
-header span{color:#d9f2e8;font-size:14px}
+header .ttl span{color:#d9f2e8;font-size:14px}
+.snow{margin-left:auto;display:flex;align-items:center;gap:12px;padding:8px 14px 8px 8px;border-radius:14px;background:#0F172A;color:#fff;text-decoration:none;min-height:56px;box-shadow:0 2px 10px rgba(0,0,0,.18);transition:transform .15s}
+.snow:hover{transform:translateY(-1px)}.snow:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.snow-logo{display:flex;align-items:baseline;gap:1px;background:#1E293B;border-radius:10px;padding:9px 10px;font:500 16px/1 Inter,Archivo,system-ui,sans-serif;letter-spacing:-.3px;color:#fff;white-space:nowrap}
+.snow-logo b,.snow-txt b{color:#FF4D6D;font-weight:800}
+.snow-logo small{font-size:9px;font-weight:600;letter-spacing:.5px;margin-left:5px;color:#cbd5e1}
+.snow-txt{display:flex;flex-direction:column;line-height:1.2}
+.snow-txt strong{font-size:15px;font-weight:700;color:#fff}
+.snow-txt em{font-style:normal;font-size:12.5px;color:#94a3b8;margin-top:2px}
+.snow-go{font-size:24px;color:#FF4D6D;line-height:1;margin-left:2px}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:28px;padding:28px max(4vw,16px);max-width:1240px;margin:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
 h2{font-size:17px;margin:0 0 12px;font-weight:800}
@@ -43,11 +52,16 @@ button:disabled{opacity:.4;cursor:default}
 #cv{width:100%;aspect-ratio:9/16;border-radius:14px;display:block;box-shadow:0 10px 30px rgba(0,0,0,.18);background:#222}
 #msg{font-size:14px;min-height:20px;margin-top:10px;color:var(--muted)}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.side{position:static;max-width:420px;width:100%;margin:auto}}
-@media(max-width:520px){.row{grid-template-columns:1fr}main{padding:16px 12px;gap:16px}.card{padding:16px}header h1{font-size:20px}header span{font-size:13px}.side .btns{position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom));margin-top:10px}.side .btns button{flex:1 1 100%}#cv{max-width:340px;margin:auto}}
+@media(max-width:520px){.row{grid-template-columns:1fr}main{padding:16px 12px;gap:16px}.card{padding:16px}header h1{font-size:20px}header .ttl span{font-size:13px}.snow{margin-left:0;width:100%}.snow-go{margin-left:auto}.side .btns{position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom));margin-top:10px}.side .btns button{flex:1 1 100%}#cv{max-width:340px;margin:auto}}
 </style>
 </head>
 <body>
-<header><img id="hlogo" alt="With You Agency"><div><h1>Storie annunci</h1><span>Incolla l'annuncio, controlla i campi, scarica la storia.</span></div></header>
+<header><img id="hlogo" alt="With You Agency"><div class="ttl"><h1>Storie annunci</h1><span>Incolla l'annuncio, controlla i campi, scarica la storia.</span></div>
+  <a class="snow" href="https://team.checkfast.it" target="_blank" rel="noopener" aria-label="Accedi a StaffNOW, l'appello per lo staff">
+    <span class="snow-logo">Staff<b>NOW</b><small>TEAM</small></span>
+    <span class="snow-txt"><strong>Accedi a Staff<b>NOW</b></strong><em>L'appello per lo Staff</em></span>
+    <span class="snow-go" aria-hidden="true">›</span>
+  </a></header>
 <main>
   <section>
     <div class="card">
