@@ -113,7 +113,7 @@ const BRAND = {
   site: 'withyouagency.it',
   font: 'Archivo',
   base: { bg:'#0B0B0B', ink:'#FFFFFF', bandInk:'#FFFFFF', ctaBg:'#FFFFFF', muted:'#8C8C8C' },
-  // band = fascia superiore e scritta "Candidati qui" · label = etichette su nero
+  // band = fascia superiore e scritta "Clicca qui sotto" · label = etichette su nero
   themes: {
     smeraldo: { name:'Verde With You', band:'#0D5A55', label:'#3AAE9F' },
     blu:      { name:'Blu elettrico',  band:'#1D4ED8', label:'#60A5FA' },
@@ -461,10 +461,10 @@ function render(){
 
   // CTA
   ctx.fillStyle = C.ctaBg; rr(PAD - 20, CTA_Y, maxW + 40, CTA_H, 28); ctx.fill();
-  // "CANDIDATI QUI" in alto, resto del box vuoto per lo sticker link di Instagram
+  // "CLICCA QUI SOTTO" in alto, resto del box vuoto per lo sticker link di Instagram
   ctx.fillStyle = C.ctaLabel; ctx.font = font(900, 46); setSpacing(6); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  ctx.fillText('CANDIDATI QUI', W/2, CTA_Y + 34); 
-  const cw = ctx.measureText('CANDIDATI QUI').width; setSpacing(0); ctx.textAlign = 'left';
+  ctx.fillText('CLICCA QUI SOTTO', W/2, CTA_Y + 34); 
+  const cw = ctx.measureText('CLICCA QUI SOTTO').width; setSpacing(0); ctx.textAlign = 'left';
   // due frecce verso il basso, ai lati della scritta, che indicano lo spazio per lo sticker
   const arrow = (cx, cy) => {
     ctx.save(); ctx.strokeStyle = C.ctaLabel; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
