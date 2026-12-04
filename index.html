@@ -436,9 +436,12 @@ function render(){
   ctx.font = font(700, rs); ctx.textBaseline = 'top';
   role.lines.forEach((l,i) => ctx.fillText(l, PAD - 4, roleTop + i*roleLH));
   // tagline pill
-  ctx.font = font(800, 28); setSpacing(3); const tg = BRAND.tagline.toUpperCase(); const tw = ctx.measureText(tg).width + 52;
-  ctx.textBaseline = 'middle'; ctx.fillStyle = C.bg; rr(W - PAD - tw, ly + LS/2 - 32, tw, 64, 32); ctx.fill();
-  ctx.fillStyle = C.ink; ctx.fillText(tg, W - PAD - tw + 26, ly + LS/2 + 1); setSpacing(0);
+  // pill bianca con testo nel colore del tema: ben visibile sulla fascia colorata
+  ctx.font = font(900, 34); setSpacing(3); const tg = BRAND.tagline.toUpperCase(); const tw = ctx.measureText(tg).width + 64;
+  const ph = 78, px = W - PAD - tw, py = ly + LS/2 - ph/2;
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = '#FFFFFF'; rr(px, py, tw, ph, ph/2); ctx.fill(); ctx.restore();
+  ctx.textBaseline = 'middle'; ctx.fillStyle = C.ctaLabel; ctx.fillText(tg, px + 32, py + ph/2 + 2); setSpacing(0);
 
   // blocchi info
   ctx.textBaseline = 'top';
@@ -460,7 +463,15 @@ function render(){
   ctx.fillStyle = C.ctaBg; rr(PAD - 20, CTA_Y, maxW + 40, CTA_H, 28); ctx.fill();
   // "CANDIDATI QUI" in alto, resto del box vuoto per lo sticker link di Instagram
   ctx.fillStyle = C.ctaLabel; ctx.font = font(900, 46); setSpacing(6); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  ctx.fillText('CANDIDATI QUI', W/2, CTA_Y + 34); setSpacing(0); ctx.textAlign = 'left';
+  ctx.fillText('CANDIDATI QUI', W/2, CTA_Y + 34); 
+  const cw = ctx.measureText('CANDIDATI QUI').width; setSpacing(0); ctx.textAlign = 'left';
+  // due frecce verso il basso, ai lati della scritta, che indicano lo spazio per lo sticker
+  const arrow = (cx, cy) => {
+    ctx.save(); ctx.strokeStyle = C.ctaLabel; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(cx, cy - 30); ctx.lineTo(cx, cy + 30); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - 22, cy + 8); ctx.lineTo(cx, cy + 30); ctx.lineTo(cx + 22, cy + 8); ctx.stroke(); ctx.restore();
+  };
+  arrow(W/2 - cw/2 - 56, CTA_Y + 62); arrow(W/2 + cw/2 + 56, CTA_Y + 62);
 
 
   // cornice sottile bianca
